@@ -336,9 +336,10 @@ hps:
     # so a synchronous stretch longer than the session timeout gets it evicted
     # and the whole fleet rebalances. Under full load a worker shares a core
     # with its neighbours, so size this for a work item at a fraction of a
-    # core: 60s matches the one-minute work-item assumption. Crash detection
-    # takes up to the session timeout. Unset keeps the worker's 30s / 3s.
-    sessionTimeoutMs: 60000
+    # core. A single Code step may hold the worker for 60s, so 90s keeps a
+    # slow step from evicting it. Crash detection takes up to the session
+    # timeout. Unset keeps the worker's 30s / 3s.
+    sessionTimeoutMs: 90000
     heartbeatIntervalMs: 10000
 
     # KEDA-based autoscaling for workers

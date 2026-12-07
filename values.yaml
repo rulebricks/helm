@@ -632,8 +632,9 @@ rulebricks:
       # Messages one worker runs at once, one per owned partition; unset keeps the worker's 4
       partitionsConsumedConcurrently: 1
       # Group liveness: a busy worker at a fraction of a core must heartbeat within
-      # the session timeout or the broker evicts it and the fleet rebalances
-      sessionTimeoutMs: 60000
+      # the session timeout or the broker evicts it and the fleet rebalances.
+      # Kept above the 60s a single Code step may hold the worker
+      sessionTimeoutMs: 90000
       heartbeatIntervalMs: 10000
       # Partition count of the "solution" request topic. MUST match the topic
       # definition under kafka.topics below, and keda.maxReplicaCount must
