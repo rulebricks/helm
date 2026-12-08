@@ -61,7 +61,7 @@ spec:
       {{- /* HPS first drains accepted HTTP requests while Kafka remains live,
            then disconnects its Kafka clients. The pod grace period must exceed
            preStop + RPC timeout + final producer drain. */}}
-      terminationGracePeriodSeconds: {{ $limits.terminationGracePeriodSeconds | default 75 | int64 }}
+      terminationGracePeriodSeconds: {{ $limits.terminationGracePeriodSeconds | default 330 | int64 }}
       imagePullSecrets:
         - name: {{ include "rulebricks-chart.registrySecretName" . }}
       serviceAccountName: {{ include "rulebricks-chart.hps.serviceAccountName" . }}
@@ -248,7 +248,7 @@ spec:
             - name: HTTP_BODY_LIMIT_BYTES
               value: {{ $limits.bodyLimitBytes | default 134217728 | int64 | quote }}
             - name: RPC_TIMEOUT_MS
-              value: {{ $limits.rpcTimeoutMs | default 60000 | int64 | quote }}
+              value: {{ $limits.rpcTimeoutMs | default 300000 | int64 | quote }}
             - name: HTTP_REQUEST_TIMEOUT_MS
               value: {{ $limits.requestTimeoutMs | default 30000 | int64 | quote }}
             - name: ITEM_MAX_BYTES
@@ -262,7 +262,7 @@ spec:
             - name: LOG_RETRY_BUFFER_MAX_BYTES
               value: {{ $limits.logRetryBufferMaxBytes | default 134217728 | int64 | quote }}
             - name: KAFKA_SHUTDOWN_DRAIN_MS
-              value: {{ $limits.shutdownDrainMs | default 65000 | int64 | quote }}
+              value: {{ $limits.shutdownDrainMs | default 315000 | int64 | quote }}
             {{- with $limits.nodeHeapMb }}
             {{- /* Overrides the image's NODE_OPTIONS default (1024 MB); size
                  to ~85% of the container memory limit. */}}
