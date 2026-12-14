@@ -247,8 +247,14 @@ spec:
                  derives it from RPC_TIMEOUT_MS (+30s). */}}
             - name: HTTP_BODY_LIMIT_BYTES
               value: {{ $limits.bodyLimitBytes | default 134217728 | int64 | quote }}
+            {{- $rpcMs := $limits.rpcTimeoutMs | default 300000 }}
+            {{- range .Values.hps.extraEnv }}
+              {{- if eq (default "" .name) "RPC_TIMEOUT_MS" }}{{ $rpcMs = 0 }}{{ end }}
+            {{- end }}
+            {{- with $rpcMs }}
             - name: RPC_TIMEOUT_MS
-              value: {{ $limits.rpcTimeoutMs | default 300000 | int64 | quote }}
+              value: {{ . | int64 | quote }}
+            {{- end }}
             - name: HTTP_REQUEST_TIMEOUT_MS
               value: {{ $limits.requestTimeoutMs | default 30000 | int64 | quote }}
             - name: ITEM_MAX_BYTES

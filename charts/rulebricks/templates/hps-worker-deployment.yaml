@@ -65,6 +65,9 @@ spec:
         checksum/private-ca: {{ .Values.global.tlsPrivateCaBundle | sha256sum }}
         {{- end }}
     spec:
+      # Give a claimed Context flow time to finish and publish its response
+      # while the consumer disconnects during a rollout or scale-down.
+      terminationGracePeriodSeconds: {{ (.Values.hps.limits).terminationGracePeriodSeconds | default 330 | int64 }}
       imagePullSecrets:
         - name: {{ include "rulebricks-chart.registrySecretName" . }}
       serviceAccountName: {{ include "rulebricks-chart.hps-worker.serviceAccountName" . }}
@@ -265,14 +268,20 @@ spec:
             {{- /* An extraEnv entry of the same name wins; duplicate env names
                  are rejected by server-side apply. */}}
             {{- $concurrency := .Values.hps.workers.partitionsConsumedConcurrently }}
+            {{- $rpcMs := (.Values.hps.limits).rpcTimeoutMs | default 300000 }}
             {{- $sessionMs := .Values.hps.workers.sessionTimeoutMs }}
             {{- $heartbeatMs := .Values.hps.workers.heartbeatIntervalMs }}
             {{- range .Values.hps.workers.extraEnv }}
             {{- if eq (default "" .name) "NODE_OPTIONS" }}{{ $heapMb = 0 }}{{ end }}
             {{- if eq (default "" .name) "PATH_TRACE_SNAPSHOT_MAX_BYTES" }}{{ $traceBytes = 0 }}{{ end }}
             {{- if eq (default "" .name) "WORKER_PARTITIONS_CONSUMED_CONCURRENTLY" }}{{ $concurrency = 0 }}{{ end }}
+            {{- if eq (default "" .name) "RPC_TIMEOUT_MS" }}{{ $rpcMs = 0 }}{{ end }}
             {{- if eq (default "" .name) "WORKER_SESSION_TIMEOUT_MS" }}{{ $sessionMs = 0 }}{{ end }}
             {{- if eq (default "" .name) "WORKER_HEARTBEAT_INTERVAL_MS" }}{{ $heartbeatMs = 0 }}{{ end }}
+            {{- end }}
+            {{- with $rpcMs }}
+            - name: RPC_TIMEOUT_MS
+              value: {{ . | int64 | quote }}
             {{- end }}
             {{- with $heapMb }}
             {{- /* Replaces the app ConfigMap's NODE_OPTIONS, so its DNS flag is

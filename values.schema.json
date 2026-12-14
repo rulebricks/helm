@@ -758,7 +758,7 @@
               "description": "Payload & deadline envelope rendered into HPS/worker env vars. The chart profile accepts 20 MiB serialized items, backed by 32 MiB execution topics and 64 MiB per-partition consumer fetches; keep overrides in lockstep with Kafka, ingress, and HPS memory.",
               "properties": {
                 "bodyLimitBytes": { "type": "integer", "minimum": 1024, "description": "Max HTTP request body on HPS execution endpoints (HTTP_BODY_LIMIT_BYTES)." },
-                "rpcTimeoutMs": { "type": "integer", "minimum": 1000, "description": "Whole-request Kafka execution deadline in ms (RPC_TIMEOUT_MS). Traefik graceTimeOut and terminationGracePeriodSeconds must stay above it." },
+                "rpcTimeoutMs": { "type": "integer", "minimum": 1000, "description": "Execution deadline in ms for HPS and workers (RPC_TIMEOUT_MS) and in-app Context runs (CONTEXT_EXECUTION_TIMEOUT_MS) when HPS is enabled. Keep Traefik graceTimeOut and terminationGracePeriodSeconds above it." },
                 "requestTimeoutMs": { "type": "integer", "minimum": 1000, "description": "Deadline for receiving one request's entire body in ms (HTTP_REQUEST_TIMEOUT_MS)." },
                 "itemMaxBytes": { "type": "integer", "minimum": 1024, "description": "Serialized cap per single payload inside a bulk array (ITEM_MAX_BYTES); the 20 MiB chart default leaves envelope headroom under the 32 MiB execution-topic cap." },
                 "chunkMaxChunks": { "type": "integer", "minimum": 1, "description": "Max chunk fan-out per bulk request (CHUNK_MAX_CHUNKS); align with workers.solutionPartitions for full-fleet spread." },
@@ -767,7 +767,7 @@
                 "workerFetchMaxBytes": { "type": "integer", "minimum": 1024, "description": "Worker request-consumer per-partition fetch ceiling (WORKER_MAX_BYTES_PER_PARTITION); keep >= 2x the execution-topic max.message.bytes." },
                 "logRetryBufferMaxBytes": { "type": "integer", "minimum": 1048576, "description": "In-memory retry buffer for decision-log producers (LOG_RETRY_BUFFER_MAX_BYTES); keep >= 2x the logs-topic max.message.bytes so one full record survives a transient failure." },
                 "shutdownDrainMs": { "type": "integer", "minimum": 0, "description": "Fallback Kafka response-handler drain after accepted HTTP requests finish (KAFKA_SHUTDOWN_DRAIN_MS); should cover rpcTimeoutMs if HTTP shutdown errors." },
-                "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1, "description": "HPS pod terminationGracePeriodSeconds; must exceed preStop, rpcTimeoutMs, and final producer-drain overhead." },
+                "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1, "description": "HPS API and worker pod termination grace. Allow for preStop, rpcTimeoutMs and final producer drain." },
                 "nodeHeapMb": { "type": "integer", "minimum": 128, "description": "Node.js --max-old-space-size for the HPS server in MB (rendered as NODE_OPTIONS); size to ~85% of the container memory limit. Unset = image default." }
               }
             },
@@ -927,7 +927,7 @@
                     "cooldownPeriod": { "type": "integer", "minimum": 0 },
                     "lagThreshold": { "type": ["integer", "string"] },
                     "cpuThreshold": { "type": ["integer", "string"] },
-                    "fullScaleAtPendingBytes": { "type": "integer", "minimum": 0 },
+                    "fullScaleAtPendingBytes": { "type": "integer", "minimum": 0, "description": "Pending bytes for full scale. Each Context flow message contributes at most one worker's share. Set to 0 to disable the byte trigger." },
                     "scalingBehavior": {
                       "type": "object",
                       "description": "Optional HPA scaling behavior override (scaleUp/scaleDown) rendered into the worker ScaledObject; omit to use the chart's exponential scale-up / smooth scale-down defaults."

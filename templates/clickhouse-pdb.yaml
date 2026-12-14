@@ -7,7 +7,8 @@ metadata:
   labels:
     {{- include "rulebricks.clickhouse.labels" . | nindent 4 }}
 spec:
-  maxUnavailable: 0
+  # Allow node drains to move the single replica and reattach its persistent disk.
+  maxUnavailable: 1
   selector:
     matchLabels:
       {{- include "rulebricks.clickhouse.selectorLabels" . | nindent 6 }}

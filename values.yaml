@@ -569,8 +569,10 @@ rulebricks:
     limits:
       # Max HTTP request body on execution endpoints (bytes, 128 MiB).
       bodyLimitBytes: 134217728
-      # Whole-request execution deadline (ms). Traefik graceTimeOut and
-      # terminationGracePeriodSeconds must stay above this.
+      # Execution deadline (ms) for HPS, workers and in-app Context runs.
+      # app.extraEnv (CONTEXT_EXECUTION_TIMEOUT_MS) and hps.workers.extraEnv
+      # (RPC_TIMEOUT_MS) can override their respective defaults. Keep
+      # Traefik graceTimeOut and terminationGracePeriodSeconds above this.
       rpcTimeoutMs: 300000
       # Deadline for receiving one request's entire body (ms).
       requestTimeoutMs: 300000
@@ -592,6 +594,7 @@ rulebricks:
       # Fallback Kafka drain after HPS first waits for accepted HTTP requests;
       # keep this near rpcTimeoutMs in case HTTP shutdown itself errors.
       shutdownDrainMs: 315000
+      # Grace for both HPS API and worker pods during graceful termination.
       terminationGracePeriodSeconds: 330
       # Node.js heap (MB) for the HPS server, ~85% of the memory limit.
       nodeHeapMb: 3584
@@ -659,8 +662,9 @@ rulebricks:
         # in the first polling window.
         lagThreshold: 15
         cpuThreshold: 25
-        # Pending request bytes (all replicas, Redis ledger) that ask for the
-        # whole fleet in one step; 10 MB of heavy items means a burst is on.
+        # Pending request bytes for full scale across all HPS replicas.
+        # Each Context flow message contributes at most one worker's share.
+        # Independent messages count separately. 0 disables the byte trigger.
         fullScaleAtPendingBytes: 10485760
         # Optional override for the HPA scaling behavior; leave unset for the
         # chart defaults (fast scale-up, smooth scale-down).

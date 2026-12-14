@@ -116,10 +116,16 @@ spec:
                  the earlier 32 MiB budget. An app.extraEnv entry of the same
                  name wins (duplicate env names fail server-side apply). */ -}}
             {{- $traceBudgetOverridden := false }}
+            {{- $contextTimeout := ((.Values.hps).limits).rpcTimeoutMs }}
             {{- range .Values.app.extraEnv }}
+              {{- if eq (default "" .name) "CONTEXT_EXECUTION_TIMEOUT_MS" }}{{ $contextTimeout = 0 }}{{ end }}
               {{- if eq (default "" .name) "PATH_TRACE_SNAPSHOT_MAX_BYTES" }}
                 {{- $traceBudgetOverridden = true }}
               {{- end }}
+            {{- end }}
+            {{- if and (.Values.hps).enabled $contextTimeout }}
+            - name: CONTEXT_EXECUTION_TIMEOUT_MS
+              value: {{ $contextTimeout | int64 | quote }}
             {{- end }}
             {{- if and (not $traceBudgetOverridden) (lt (int (include "rulebricks-chart.memoryMiB" ((.Values.app.resources).limits).memory | default 0)) 4096) }}
             - name: PATH_TRACE_SNAPSHOT_MAX_BYTES

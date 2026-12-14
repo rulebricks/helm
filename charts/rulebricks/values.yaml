@@ -249,7 +249,7 @@ hps:
     workerFetchMaxBytes: 67108864 # WORKER_MAX_BYTES_PER_PARTITION (worker)
     logRetryBufferMaxBytes: 134217728 # LOG_RETRY_BUFFER_MAX_BYTES (HPS + worker)
     shutdownDrainMs: 315000 # KAFKA_SHUTDOWN_DRAIN_MS (fallback after HTTP drain)
-    terminationGracePeriodSeconds: 330 # HPS pod grace (> 5s handoff + 300s RPC deadline + final log drain)
+    terminationGracePeriodSeconds: 330 # HPS and worker pod grace (> 5s handoff + 300s RPC deadline + final log drain)
     # nodeHeapMb: 1024 # NODE_OPTIONS --max-old-space-size; unset = image default
   # Extra environment variables.
   # Bulk chunk sizing is self-tuning and needs no configuration here; the
@@ -349,10 +349,8 @@ hps:
       maxReplicaCount: 50
       lagThreshold: 25 # Scale up before a sustained backlog develops
       cpuThreshold: 75 # Backup: scale on CPU
-      # Bytes of request data dispatched and not yet answered (all HPS
-      # replicas, via the shared Redis ledger) that asks for the whole fleet;
-      # less scales in proportion. Counts what lag cannot: one 100k-row flow
-      # run weighs as much as thousands of small rule calls. 0 disables.
+      # Pending request bytes for full scale. Each Context flow message
+      # contributes at most one worker's share. 0 disables the byte trigger.
       fullScaleAtPendingBytes: 10485760
       memoryThreshold: 80
       pollingInterval: 5 # How often to check metrics (seconds)
