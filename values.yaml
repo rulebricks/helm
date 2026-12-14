@@ -68,14 +68,14 @@ global:
   imageDigests: {}
   # Shared leaf images (init/hook/test utilities) rendered through the image helper.
   images:
-    filamentPython: { registry: docker.io, repository: rulebricks/filament-python, tag: "1.0.0" }
-    postgres17: { registry: docker.io, repository: rulebricks/postgres, tag: "17.11-debian13" }
+    filamentPython: { registry: docker.io, repository: rulebricks/filament-python, tag: "1.0.1" }
+    postgres17: { registry: docker.io, repository: rulebricks/postgres, tag: "17.12-debian13" }
     node24: { registry: docker.io, repository: rulebricks/node, tag: "24-alpine-r3" }
-    rclone: { registry: docker.io, repository: rulebricks/rclone, tag: "1.75.2" }
+    rclone: { registry: docker.io, repository: rulebricks/rclone, tag: "1.76.1" }
     busybox: { registry: docker.io, repository: rulebricks/busybox, tag: "1.38.0-alpine" }
     pause: { registry: docker.io, repository: rulebricks/pause, tag: "3.10.2" }
     curl: { registry: docker.io, repository: rulebricks/curl, tag: "8.23.0-alpine" }
-    kubectl: { registry: docker.io, repository: rulebricks/kubectl, tag: "1.36.6-debian13" }
+    kubectl: { registry: docker.io, repository: rulebricks/kubectl, tag: "1.35.12-debian13" }
   # Image pull secret for the private rulebricks/* repos (normally the
   # license registry secret <release>-regcred). keda, traefik, vector, and
   # the strimzi operator need the same secret on their own imagePullSecrets
@@ -91,7 +91,7 @@ global:
     existingPullSecret: ""
   # Rulebricks product version used by app, HPS, HPS worker, and migration images.
   # CLI-generated values pin this to a semantic version such as "1.8.17".
-  version: "2.0.133"
+  version: "2.0.150"
   # Creates release-scoped <release>-critical and <release>-burst
   # PriorityClasses. Workers default to burst; point kafka/clickhouse at
   # critical via their priorityClassName values (the CLI does this).
@@ -182,7 +182,7 @@ global:
       image:
         registry: docker.io
         repository: rulebricks/opentelemetry-collector
-        tag: "0.157.0-debian13-contrib"
+        tag: "0.167.0-debian13-contrib"
       replicas: 1
       # Soft cap (MiB) for the memory_limiter processor before it back-pressures.
       memoryLimitMiB: 400
@@ -747,13 +747,13 @@ rulebricks:
 kafka:
   enabled: true
   # Apache Kafka version. Must be one the Strimzi operator supports.
-  version: "4.2.1"
+  version: "4.2.2"
   # Broker image tag is <strimziVersion>-kafka-<kafkaVersion>; keep aligned
   # with the version above.
   image:
     registry: docker.io
     repository: rulebricks/strimzi-kafka
-    tag: "1.1.0-debian13-kafka-4.2.1"
+    tag: "1.3.1-debian13-kafka-4.2.2"
   # Single combined controller+broker node (KRaft, no ZooKeeper). The template
   # forces every internal replication factor to this value.
   replicas: 1
@@ -863,12 +863,12 @@ strimzi-kafka-operator:
   # registry the CLI rewrites these keys (hand-installers must set them too).
   defaultImageRegistry: docker.io
   defaultImageRepository: rulebricks
-  defaultImageTag: "1.1.0-debian13"
+  defaultImageTag: "1.3.1-debian13"
   image:
     registry: docker.io
     repository: rulebricks
     name: strimzi-operator
-    tag: "1.1.0-debian13"
+    tag: "1.3.1-debian13"
   kafka:
     image:
       registry: docker.io
@@ -901,13 +901,13 @@ strimzi-kafka-operator:
       registry: docker.io
       repository: rulebricks
       name: strimzi-kafka
-      tag: "1.1.0-debian13-kafka-4.2.1"
+      tag: "1.3.1-debian13-kafka-4.2.2"
   cruiseControl:
     image:
       registry: docker.io
       repository: rulebricks
       name: strimzi-kafka
-      tag: "1.1.0-debian13-kafka-4.2.1"
+      tag: "1.3.1-debian13-kafka-4.2.2"
   kafkaMirrorMaker2:
     image:
       registry: docker.io
@@ -918,7 +918,7 @@ strimzi-kafka-operator:
       registry: docker.io
       repository: rulebricks
       name: strimzi-kafka-bridge
-      tag: "1.0.0-debian13"
+      tag: "1.2.1-debian13"
   # Connect-build tool images (dormant; pinned like the components above).
   kanikoExecutor:
     image:
@@ -931,13 +931,13 @@ strimzi-kafka-operator:
       registry: docker.io
       repository: rulebricks
       name: buildah
-      tag: "1.1.0"
+      tag: "1.3.1"
   mavenBuilder:
     image:
       registry: docker.io
       repository: rulebricks
       name: maven-builder
-      tag: "1.1.0"
+      tag: "1.3.1"
 
 # Rulebricks always deploys ClickHouse for native decision-log query support.
 # With persistence enabled, rulebricks.decision_logs is a direct MergeTree table
@@ -949,7 +949,7 @@ clickhouse:
   image:
     registry: docker.io
     repository: rulebricks/clickhouse-server
-    tag: "26.6.1-debian13"
+    tag: "26.10.11-debian13"
     pullPolicy: IfNotPresent
   priorityClassName: ""
   # Don't let node scale-down evict the decision-log query engine.
@@ -1017,7 +1017,7 @@ traefik:
   image:
     registry: docker.io
     repository: rulebricks/traefik
-    tag: "3.7.17-debian13"
+    tag: "3.8.2-debian13"
   deployment:
     podLabels:
       rulebricks.com/workload-group: infrastructure
@@ -1104,15 +1104,15 @@ keda:
     keda:
       registry: docker.io
       repository: rulebricks/keda
-      tag: "2.20.2-debian13"
+      tag: "2.21.1-debian13"
     metricsApiServer:
       registry: docker.io
       repository: rulebricks/keda-metrics-apiserver
-      tag: "2.20.2-debian13"
+      tag: "2.21.1-debian13"
     webhooks:
       registry: docker.io
       repository: rulebricks/keda-admission-webhooks
-      tag: "2.20.2-debian13"
+      tag: "2.21.1-debian13"
   podLabels:
     keda:
       rulebricks.com/workload-group: infrastructure
@@ -1404,12 +1404,12 @@ vector:
     - { name: api, containerPort: 8686, protocol: TCP }
   image:
     repository: docker.io/rulebricks/vector
-    tag: "0.57.0-debian13"
+    tag: "0.62.0-debian13"
   # Dormant HAProxy LB (only used with an HAProxy-fronted vector role).
   haproxy:
     image:
       repository: docker.io/rulebricks/haproxy
-      tag: "3.4.7-debian13"
+      tag: "3.5.0-debian13"
   podLabels:
     rulebricks.com/workload-group: infrastructure
   role: "Stateless-Aggregator"
@@ -1688,7 +1688,7 @@ vector-agent:
   enabled: false
   image:
     repository: docker.io/rulebricks/vector
-    tag: "0.57.0-debian13"
+    tag: "0.62.0-debian13"
   role: "Agent"
   podLabels:
     rulebricks.com/workload-group: infrastructure
@@ -1939,7 +1939,7 @@ kube-prometheus-stack:
       image:
         registry: docker.io
         repository: rulebricks/alertmanager
-        tag: "0.33.1-debian13"
+        tag: "0.35.1-debian13"
   grafana:
     # In-cluster Grafana is opt-in. When enabled, the dashboard sidecar
     # imports the provisioned Rulebricks dashboards automatically.
@@ -1947,7 +1947,7 @@ kube-prometheus-stack:
     image:
       registry: docker.io
       repository: rulebricks/grafana
-      tag: "13.1.9-debian13"
+      tag: "13.4.0-debian13"
     sidecar:
       image:
         registry: docker.io
@@ -1980,13 +1980,13 @@ kube-prometheus-stack:
       image:
         registry: docker.io
         repository: rulebricks/grafana-image-renderer
-        tag: "5.12.10-debian13"
+        tag: "5.12.14-debian13"
   prometheus:
     prometheusSpec:
       image:
         registry: docker.io
         repository: rulebricks/prometheus
-        tag: "3.15.1-debian13"
+        tag: "3.16.0-debian13"
       retention: 30d
       serviceMonitorSelectorNilUsesHelmValues: false
       serviceMonitorSelector: {}
@@ -2024,23 +2024,23 @@ kube-prometheus-stack:
     image:
       registry: docker.io
       repository: rulebricks/prometheus-operator
-      tag: "0.92.1-debian13"
+      tag: "0.95.2-debian13"
     prometheusConfigReloader:
       image:
         registry: docker.io
         repository: rulebricks/prometheus-config-reloader
-        tag: "0.92.1-debian13"
+        tag: "0.95.2-debian13"
     admissionWebhooks:
       patch:
         image:
           registry: docker.io
           repository: rulebricks/kube-webhook-certgen
-          tag: "1.11.0-debian13"
+          tag: "1.11.2-debian13"
       deployment:
         image:
           registry: docker.io
           repository: rulebricks/prometheus-operator-admission-webhook
-          tag: "0.92.1-debian13"
+          tag: "0.95.2-debian13"
     thanosImage:
       registry: docker.io
       repository: rulebricks/thanos
@@ -2049,17 +2049,17 @@ kube-prometheus-stack:
     image:
       registry: docker.io
       repository: rulebricks/kube-state-metrics
-      tag: "2.20.0-debian13"
+      tag: "2.21.0-debian13"
     kubeRBACProxy:
       image:
         registry: docker.io
         repository: rulebricks/kube-rbac-proxy
-        tag: "0.22.1-debian13"
+        tag: "0.23.1-debian13"
   prometheus-node-exporter:
     image:
       registry: docker.io
       repository: rulebricks/node-exporter
-      tag: "1.12.1-debian13"
+      tag: "1.13.1-debian13"
       # This image is already distroless; don't append the chart's suffix.
       distroless: false
     # Dormant, pinned so enabling it never pulls an upstream default.
@@ -2067,7 +2067,7 @@ kube-prometheus-stack:
       image:
         registry: docker.io
         repository: rulebricks/kube-rbac-proxy
-        tag: "0.22.1-debian13"
+        tag: "0.23.1-debian13"
     permissionInitContainer:
       image:
         registry: docker.io
@@ -2091,7 +2091,7 @@ kube-prometheus-stack:
         kubectl:
           registry: docker.io
           repository: rulebricks/kubectl
-          tag: "1.36.6-debian13"
+          tag: "1.35.12-debian13"
   prometheus-windows-exporter:
     image:
       registry: docker.io
@@ -2135,13 +2135,13 @@ external-secrets:
   # The mirrored tag differs from the chart default, so pin it explicitly on
   # all three ESO deployments.
   image:
-    tag: "2.14.0-debian13"
+    tag: "2.15.0-debian13"
   webhook:
     image:
-      tag: "2.14.0-debian13"
+      tag: "2.15.0-debian13"
   certController:
     image:
-      tag: "2.14.0-debian13"
+      tag: "2.15.0-debian13"
 
 # =============================================================================
 # STORAGE CLASS (AWS EBS gp3)
@@ -2214,7 +2214,7 @@ external-dns:
   # (no image.registry field in this chart).
   image:
     repository: docker.io/rulebricks/external-dns
-    tag: "0.21.0-debian13"
+    tag: "0.24.0-debian13"
   # Provider: route53, cloudflare, google, azure (object form per external-dns 1.21+)
   provider:
     name: route53
@@ -2257,7 +2257,7 @@ cluster-autoscaler:
   # global.imageRegistry.
   image:
     repository: docker.io/rulebricks/cluster-autoscaler
-    tag: "1.35.2-debian13"
+    tag: "1.34.6-debian13"
     # Takes secret-name strings (the CLI sets [<release>-regcred]).
     pullSecrets: []
   # REQUIRED when enabling: the autoscaler finds nodegroup ASGs by the

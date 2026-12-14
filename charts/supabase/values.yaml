@@ -140,7 +140,7 @@ db:
     registry: docker.io
     repository: rulebricks/supabase-postgres
     pullPolicy: IfNotPresent
-    tag: "17.6.1.158"
+    tag: "17.12.0.006"
   imagePullSecrets: []
   replicaCount: 1
   nameOverride: ""
@@ -245,7 +245,7 @@ studio:
     registry: docker.io
     repository: rulebricks/supabase-studio
     pullPolicy: IfNotPresent
-    tag: "2026.07.27-sha-cbb076d-r1"
+    tag: "2026.12.07-sha-9140cc7-r1"
   imagePullSecrets: []
   replicaCount: 1
   nameOverride: ""
@@ -479,7 +479,7 @@ rest:
     registry: docker.io
     repository: rulebricks/supabase-postgrest
     pullPolicy: IfNotPresent
-    tag: "v14.16"
+    tag: "v14.18"
   imagePullSecrets: []
   nameOverride: ""
   fullnameOverride: ""
@@ -653,7 +653,7 @@ meta:
     registry: docker.io
     repository: rulebricks/supabase-postgres-meta
     pullPolicy: IfNotPresent
-    tag: "v0.96.6-r1"
+    tag: "v0.96.9-r1"
   imagePullSecrets: []
   replicaCount: 1
   nameOverride: ""
@@ -733,7 +733,7 @@ kong:
     registry: docker.io
     repository: rulebricks/supabase-kong
     pullPolicy: IfNotPresent
-    tag: "3.9.4-debian13"
+    tag: "3.9.5-debian13"
   imagePullSecrets: []
   replicaCount: 1
   nameOverride: ""
@@ -839,4 +839,4 @@ test:
   image:
     registry: docker.io
     repository: rulebricks/curljq
-    tag: "1.0.1"
+    tag: "1.0.2"
