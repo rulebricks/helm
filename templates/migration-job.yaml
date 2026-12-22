@@ -404,7 +404,7 @@ spec:
               mountPath: /assets
       containers:
         - name: supabase-setup
-          # Use Node.js Alpine and install Supabase CLI at runtime
+          # The managed setup image ships the Supabase CLI and curl.
           image: {{ include "rulebricks.image" (dict "root" . "image" .Values.global.images.node24 "name" "node24") | quote }}
           imagePullPolicy: IfNotPresent
           workingDir: /assets
@@ -414,17 +414,6 @@ spec:
               set -e
               
               echo "=== Managed Supabase Setup ==="
-              
-              # Install CA certificates for SSL connections and curl for downloading templates
-              echo "Installing CA certificates and curl..."
-              apk add --no-cache ca-certificates curl
-              
-              echo "Installing Supabase CLI locally..."
-              npm init -y
-              npm install supabase --save-dev
-              
-              # Create templates directory
-              mkdir -p supabase/templates
               
               # Derive PROJECT_REF from URL if not explicitly provided
               PROJECT_REF="${SUPABASE_PROJECT_REF}"
@@ -439,15 +428,42 @@ spec:
                 exit 1
               fi
               
-              # Authenticate with Supabase CLI
-              echo "Authenticating with Supabase..."
-              npx supabase login --token "$SUPABASE_ACCESS_TOKEN"
-              
+              # The CLI reads SUPABASE_ACCESS_TOKEN directly in non-interactive jobs.
+              : "${SUPABASE_ACCESS_TOKEN:?Supabase access token is required}"
+
+              # The packaged image needs no downloads. Support the previous
+              # node24 image and stock Node on Alpine or Debian as well.
+              if ! command -v curl >/dev/null; then
+                if command -v apk >/dev/null; then
+                  apk add --no-cache ca-certificates curl
+                elif command -v apt-get >/dev/null; then
+                  apt-get update -qq
+                  apt-get install -y --no-install-recommends ca-certificates curl
+                else
+                  echo "Managed Supabase setup requires curl in this image" >&2
+                  exit 1
+                fi
+              fi
+              # The remote flags below require Supabase CLI v3.
+              case "$(supabase --version 2>/dev/null || true)" in
+                3.*) ;;
+                *)
+                  if ! command -v npm >/dev/null; then
+                    echo "Managed Supabase setup requires Supabase CLI v3 or npm" >&2
+                    exit 1
+                  fi
+                  npm install --prefix /tmp/setup --ignore-scripts --no-audit --no-fund supabase@3.6.0
+                  export PATH="/tmp/setup/node_modules/.bin:$PATH"
+                  ;;
+              esac
+
               # Create config.toml from template with variable replacements
               TEMPLATE_FILE="supabase/config.example.toml"
               if [ -n "$TEMPLATE_FILE" ]; then
                 echo "Creating config.toml from template..."
-                cp "$TEMPLATE_FILE" supabase/config.toml
+                # Older app images use the pre-v3 name for the local mail
+                # service. Convert only the section header in this job's copy.
+                sed 's/^\[inbucket\]/[local_smtp]/' "$TEMPLATE_FILE" > supabase/config.toml
                 
                 # Replace URL placeholder
                 sed -i "s|env(FULL_URL)|https://${SITE_DOMAIN}|g" supabase/config.toml
@@ -486,7 +502,7 @@ spec:
               
               # Link to the existing Supabase project
               echo "Linking to Supabase project: $PROJECT_REF"
-              npx supabase link --project-ref "$PROJECT_REF" || {
+              supabase link --project-ref "$PROJECT_REF" || {
                 echo "ERROR: supabase link failed"
                 exit 1
               }
@@ -494,21 +510,20 @@ spec:
               # Push configuration if config.toml exists
               if [ -f "supabase/config.toml" ]; then
                 echo "Pushing configuration to Supabase..."
-                echo "Y" | npx supabase config push --project-ref "$PROJECT_REF" || {
+                supabase config push --remote="$PROJECT_REF" --yes || {
                   echo "Warning: Config push failed (non-fatal)"
                 }
               fi
               
               # Push database schema
               echo "Applying database migrations..."
-              echo "Y" | npx supabase db push --include-all
+              supabase db push --remote="$PROJECT_REF" --include-all --yes
               
               # Enable SSL enforcement (optional, non-fatal)
               echo "Enabling SSL enforcement..."
-              npx supabase ssl-enforcement update \
+              supabase ssl-enforcement update \
                 --enable-db-ssl-enforcement \
-                --project-ref "$PROJECT_REF" \
-                --experimental || {
+                --remote="$PROJECT_REF" --yes --experimental || {
                   echo "Warning: SSL enforcement update failed (non-fatal)"
                 }
               

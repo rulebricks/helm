@@ -1,23 +1,15 @@
 # check=skip=InvalidDefaultArgInFrom
-# rulebricks/node — official node:24-alpine with the bundled npm CLI
-# refreshed to current (the setup job needs npm at runtime, so it can't be
-# stripped; node itself is byte-identical to upstream).
-# Version pins live in images/manifest.yaml (base/args), injected as build
-# arg by scripts/images/build.sh. Bumps: images/README.md.
-
+# The managed Supabase job needs a shell, curl and the CLI. Install the
+# platform-specific CLI at build time so the job never needs npm or its tar.
 ARG BASE_IMAGE
-FROM ${BASE_IMAGE}
+ARG RUNTIME_IMAGE
+FROM ${BASE_IMAGE} AS builder
+ARG SUPABASE_CLI_VERSION
+RUN npm install --prefix /tools --ignore-scripts --no-audit --no-fund "supabase@${SUPABASE_CLI_VERSION}" && \
+    cp /tools/node_modules/@supabase/cli-linux-*-musl/bin/supabase /supabase
 
-ARG NPM_VERSION
-ARG UNDICI_VERSION
-
-# npm's bundled undici lags its compatible security patch. It has no runtime
-# dependencies, so replace only that package without reconciling npm's tree.
-RUN apk upgrade --no-cache && \
-    npm install -g npm@${NPM_VERSION} && \
-    npm install --prefix /tmp/npm-security --no-save --no-audit --no-fund \
-        --ignore-scripts undici@${UNDICI_VERSION} && \
-    rm -rf /usr/local/lib/node_modules/npm/node_modules/undici && \
-    cp -r /tmp/npm-security/node_modules/undici /usr/local/lib/node_modules/npm/node_modules/undici && \
-    npm cache clean --force && \
-    rm -rf /root/.npm /tmp/npm-security
+FROM ${RUNTIME_IMAGE}
+RUN apk add --no-cache curl libstdc++
+COPY --from=builder --chmod=755 /supabase /usr/local/bin/supabase
+ARG SUPABASE_CLI_VERSION
+RUN test "$(supabase --version)" = "${SUPABASE_CLI_VERSION}"

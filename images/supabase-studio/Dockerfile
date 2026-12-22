@@ -1,25 +1,25 @@
 # check=skip=InvalidDefaultArgInFrom
-# rulebricks/supabase-studio — upstream supabase/studio plus an OS security
-# patch layer, purge of unused no-fix packages (git/perl/libcurl/dev headers),
-# and removal of the never-invoked npm/pnpm CLI tooling. App code is
-# byte-identical to upstream; /app/node_modules is left untouched (pnpm
-# store layout; remaining findings are VEX'd).
-# The upstream pin lives in images/manifest.yaml (base), injected as a build
-# arg by scripts/images/build.sh. Bumps: images/README.md.
-
+# Keep Supabase's compiled Next.js app and native modules on the same Node
+# and glibc versions. Neither the compiler toolchain nor git is needed to serve it.
 ARG BASE_IMAGE
-FROM ${BASE_IMAGE}
+ARG RUNTIME_IMAGE
+FROM ${BASE_IMAGE} AS studio
+# server.js calls process.loadEnvFile unconditionally. It needs the file,
+# but all deployment-specific settings come from Helm. Discard the sample
+# contents in the source stage, before copying anything to the runtime.
+USER root
+RUN set -eu; \
+    cd /app; \
+    test -f apps/studio/server.js; \
+    test -f apps/studio/.env && test ! -L apps/studio/.env || exit 1; \
+    : > apps/studio/.env; \
+    test ! -s apps/studio/.env; \
+    remaining="$(find . \( -name '.env' -o -name '.env.*' \) ! -path './apps/studio/.env' -print -quit)"; \
+    test -z "$remaining" || { echo 'Unexpected dotenv file in Studio bundle' >&2; exit 1; }
 
-RUN apt-get update && \
-    apt-get -y upgrade && \
-    apt-get -y purge git git-man perl perl-modules-5.36 libperl5.36 \
-        libcurl3-gnutls librtmp1 libc6-dev libc-dev-bin linux-libc-dev libc-devtools 2>/dev/null || true && \
-    apt-get -y autoremove && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
-
-RUN rm -rf /usr/local/lib/node_modules \
-           /usr/local/bin/npm /usr/local/bin/npx \
-           /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx \
-           /usr/local/bin/yarn /usr/local/bin/yarnpkg \
-           /opt/yarn* /root/.npm
+FROM ${RUNTIME_IMAGE}
+WORKDIR /app
+COPY --from=studio --chown=1000:1000 /app/ ./
+ENV PORT=3000
+EXPOSE 3000
+CMD ["node", "apps/studio/server.js"]

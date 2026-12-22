@@ -1,12 +1,24 @@
 {{- /*
-FerretDB's volumeClaimTemplates previously included the chart's version label.
-Because volumeClaimTemplates are immutable, changing the ClickStack appVersion
-made StatefulSet upgrades fail. Orphan-delete the StatefulSet before upgrades
-so Helm can recreate it with stable claim-template metadata. The existing pod
-and PVC remain in place and are adopted by the replacement StatefulSet.
+Older claim templates included the chart version. Only orphan the controller
+when migrating those immutable labels or changing the claim template. Normal
+image upgrades keep the controller. Preserve the hook for offline rendering,
+where lookup cannot determine the installed template.
 */ -}}
 {{- if .Values.ferretdb.enabled }}
 {{- $statefulSet := include "clickstack.ferretdb.fullname" . }}
+{{- $live := lookup "apps/v1" "StatefulSet" .Release.Namespace $statefulSet }}
+{{- $recreate := not $live }}
+{{- if $live }}
+  {{- $claim := first ($live.spec.volumeClaimTemplates | default list) }}
+  {{- $storage := .Values.ferretdb.persistence }}
+  {{- $recreate = ne $storage.enabled (not (empty $claim)) }}
+  {{- if and $claim $storage.enabled }}
+    {{- $recreate = or (hasKey ($claim.metadata.labels | default dict) "app.kubernetes.io/version")
+                       (ne ($claim.spec.storageClassName | default "") ($storage.storageClassName | default ""))
+                       (ne ($claim.spec.resources.requests.storage | toString) ($storage.size | toString)) }}
+  {{- end }}
+{{- end }}
+{{- if $recreate }}
 {{- $name := printf "%s-sts-fix" $statefulSet | trunc 63 | trimSuffix "-" }}
 {{- $kubectl := required "global.images.kubectl is required" .Values.global.images.kubectl }}
 apiVersion: v1
@@ -40,7 +52,8 @@ rules:
   - apiGroups: ["apps"]
     resources: ["statefulsets"]
     resourceNames: [{{ $statefulSet | quote }}]
-    verbs: ["get", "delete"]
+    # kubectl delete --wait watches this single object by metadata.name.
+    verbs: ["get", "list", "watch", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -118,4 +131,5 @@ spec:
             - --ignore-not-found=true
             - --wait=true
             - --timeout=60s
+{{- end }}
 {{- end }}

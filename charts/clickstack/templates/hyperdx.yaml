@@ -287,6 +287,19 @@ spec:
             - name: opamp
               containerPort: {{ .Values.hyperdx.ports.opamp }}
           env:
+            {{- /* 2.48 otherwise generates a new signing key on each restart.
+                   Preserve operator-supplied keys and external Secrets. */}}
+            {{- $customSession := false }}
+            {{- range .Values.hyperdx.env }}
+              {{- if eq .name "EXPRESS_SESSION_SECRET" }}{{ $customSession = true }}{{ end }}
+            {{- end }}
+            {{- if and .Values.ferretdb.enabled (not .Values.ferretdb.auth.existingSecret) (not $customSession) }}
+            - name: EXPRESS_SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "clickstack.secretName" . }}
+                  key: hyperdx-session
+            {{- end }}
             - name: FERRETDB_PASSWORD
               valueFrom:
                 secretKeyRef:

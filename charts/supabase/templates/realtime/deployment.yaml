@@ -58,7 +58,9 @@ spec:
           image: {{ include "supabase.image" (dict "root" $ "image" .Values.realtime.image "name" "supabase-realtime") | quote }}
           imagePullPolicy: {{ .Values.realtime.image.pullPolicy }}
           command: ["/bin/sh"]
-          args: ["-c", "/app/bin/migrate && /app/bin/realtime eval 'Realtime.Release.seeds(Realtime.Repo)' && /app/bin/server"]
+          # The seed briefly starts its own HTTP server. Give that process
+          # an ephemeral port so only the serving process can become ready.
+          args: ["-c", "/app/bin/migrate && PORT=0 /app/bin/realtime eval 'Realtime.Release.seeds(Realtime.Repo)' && exec /app/bin/server"]
           env:
             {{- $dbSkipKeys := list "DB_HOST" "DB_PORT" "DB_USER" "SECRET_KEY_BASE" "DB_ENC_KEY" }}
             {{- range $key, $value := .Values.realtime.environment }}
@@ -133,10 +135,14 @@ spec:
           livenessProbe:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with .Values.realtime.readinessProbe }}
           readinessProbe:
+            {{- with .Values.realtime.readinessProbe }}
             {{- toYaml . | nindent 12 }}
-          {{- end }}
+            {{- else }}
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            {{- end }}
           ports:
             - name: http
               containerPort: 4000

@@ -755,14 +755,14 @@
             "replicas": { "type": "integer", "minimum": 0 },
             "limits": {
               "type": "object",
-              "description": "Payload & deadline envelope rendered into HPS/worker env vars. The chart profile accepts 20 MiB serialized items, backed by 32 MiB execution topics and 64 MiB per-partition consumer fetches; keep overrides in lockstep with Kafka, ingress, and HPS memory.",
+              "description": "Payload and deadline settings for HPS and workers. Keep overrides aligned with Kafka, ingress, and HPS memory.",
               "properties": {
                 "bodyLimitBytes": { "type": "integer", "minimum": 1024, "description": "Max HTTP request body on HPS execution endpoints (HTTP_BODY_LIMIT_BYTES)." },
                 "rpcTimeoutMs": { "type": "integer", "minimum": 1000, "description": "Execution deadline in ms for HPS and workers (RPC_TIMEOUT_MS) and in-app Context runs (CONTEXT_EXECUTION_TIMEOUT_MS) when HPS is enabled. Keep Traefik graceTimeOut and terminationGracePeriodSeconds above it." },
                 "requestTimeoutMs": { "type": "integer", "minimum": 1000, "description": "Deadline for receiving one request's entire body in ms (HTTP_REQUEST_TIMEOUT_MS)." },
-                "itemMaxBytes": { "type": "integer", "minimum": 1024, "description": "Serialized cap per single payload inside a bulk array (ITEM_MAX_BYTES); the 20 MiB chart default leaves envelope headroom under the 32 MiB execution-topic cap." },
+                "itemMaxBytes": { "type": "integer", "minimum": 1024, "description": "Context batch routing threshold in serialized bytes (ITEM_MAX_BYTES). HPS runs larger inputs locally." },
                 "chunkMaxChunks": { "type": "integer", "minimum": 1, "description": "Max chunk fan-out per bulk request (CHUNK_MAX_CHUNKS); align with workers.solutionPartitions for full-fleet spread." },
-                "chunkHardMaxBytes": { "type": "integer", "minimum": 1024, "description": "Broker-safe per-chunk input cap (CHUNK_HARD_MAX_BYTES); keep well under the Kafka max.message.bytes to preserve response-amplification headroom." },
+                "chunkHardMaxBytes": { "type": "integer", "minimum": 1024, "description": "Byte budget for grouping inputs (CHUNK_HARD_MAX_BYTES). HPS sends larger items individually. Kafka record batch limits still apply." },
                 "responseFetchMaxBytes": { "type": "integer", "minimum": 1024, "description": "HPS response-consumer per-partition fetch ceiling (RESPONSE_MAX_BYTES_PER_PARTITION); keep >= 2x the execution-topic max.message.bytes." },
                 "workerFetchMaxBytes": { "type": "integer", "minimum": 1024, "description": "Worker request-consumer per-partition fetch ceiling (WORKER_MAX_BYTES_PER_PARTITION); keep >= 2x the execution-topic max.message.bytes." },
                 "logRetryBufferMaxBytes": { "type": "integer", "minimum": 1048576, "description": "In-memory retry buffer for decision-log producers (LOG_RETRY_BUFFER_MAX_BYTES); keep >= 2x the logs-topic max.message.bytes so one full record survives a transient failure." },

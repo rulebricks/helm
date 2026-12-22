@@ -34,7 +34,8 @@ sync_target() {
   [ -f "${abs}" ] || die "${name}: chartRefs file not found: ${file}"
 
   local lineno current
-  lineno="$(yq ".${ypath} | line" "${abs}")"
+  # Keep leading comments in the input so yq's line matches sed's file offset.
+  lineno="$(yq --header-preprocess=false ".${ypath} | line" "${abs}")"
   current="$(yq -r ".${ypath} // \"\"" "${abs}")"
   { [ -n "${lineno}" ] && [ "${lineno}" != "0" ] && [ -n "${current}" ]; } \
     || die "${name}: chartRefs path not found: ${file}:${ypath}"

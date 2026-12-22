@@ -41,7 +41,27 @@ spec:
           command: ["/bin/bash"]
           args: ["/scripts/wrapper.sh"]
           env:
-            {{- range $key, $value := .Values.kong.environment }}
+            {{- $env := deepCopy (.Values.kong.environment | default dict) }}
+            {{- /* Preserve custom listeners and deployments that supply
+                 certificates for Kong's built-in admin listeners. */}}
+            {{- range $prefix := list "KONG_ADMIN" "KONG_ADMIN_GUI" }}
+            {{- $listen := print $prefix "_LISTEN" }}
+            {{- if not (or (hasKey $env $listen) (hasKey $env (print $prefix "_SSL_CERT")) (hasKey $env (print $prefix "_SSL_CERT_KEY"))) }}
+            {{- $_ := set $env $listen "off" }}
+            {{- end }}
+            {{- end }}
+            {{- /* A string "false" is truthy in templates. Require a real
+                 boolean before removing the default HTTPS listener. */}}
+            {{- if and (hasKey .Values.kong "proxyHttpOnly") (not (kindIs "bool" .Values.kong.proxyHttpOnly)) }}
+            {{- fail "kong.proxyHttpOnly must be a boolean" }}
+            {{- end }}
+            {{- if and .Values.kong.proxyHttpOnly (not (hasKey $env "KONG_PROXY_LISTEN")) }}
+            {{- if or (hasKey $env "KONG_SSL_CERT") (hasKey $env "KONG_SSL_CERT_KEY") }}
+            {{- fail "kong.proxyHttpOnly conflicts with configured proxy certificates. Keep proxyHttpOnly false or set KONG_PROXY_LISTEN explicitly." }}
+            {{- end }}
+            {{- $_ := set $env "KONG_PROXY_LISTEN" "0.0.0.0:8000 reuseport backlog=16384" }}
+            {{- end }}
+            {{- range $key, $value := $env }}
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}

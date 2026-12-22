@@ -9,4 +9,5 @@ FROM ${BASE_IMAGE}
 
 RUN apk add --no-cache bash curl jq ca-certificates
 
+USER 65532:65532
 CMD ["bash"]

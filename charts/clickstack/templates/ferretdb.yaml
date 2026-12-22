@@ -85,6 +85,26 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
+          # An older image could finish initdb but fail to install DocumentDB
+          # due to mismatched PostGIS packages. PostgreSQL skips init scripts
+          # on that PVC. Wait for the final TCP server (init uses a socket only)
+          # and perform the same idempotent install without resetting any data.
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  - /bin/sh
+                  - -ec
+                  - |
+                    for attempt in $(seq 1 150); do
+                      if pg_isready -q -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"; then
+                        exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+                          -c 'CREATE EXTENSION IF NOT EXISTS documentdb CASCADE'
+                      fi
+                      sleep 2
+                    done
+                    echo "DocumentDB PostgreSQL did not become ready" >&2
+                    exit 1
           resources:
             {{- toYaml .Values.ferretdb.resources.postgres | nindent 12 }}
           {{- with .Values.ferretdb.postgres.livenessProbe }}

@@ -1,32 +1,19 @@
 # check=skip=InvalidDefaultArgInFrom
-# rulebricks/supabase-postgres-meta — upstream supabase/postgres-meta plus an
-# OS security patch layer, purge of unused no-fix packages, in-range fast-uri
-# refresh, and removal of the never-invoked npm CLI tooling. App code is
-# byte-identical to upstream. fastify stays at upstream's 4.x pin (fix is
-# 5.x-only; VEX'd — Kong-authenticated cluster-internal admin API).
-# The upstream pin lives in images/manifest.yaml (base), injected as a build
-# arg by scripts/images/build.sh. Bumps: images/README.md.
-
+# Upstream bundles its runtime dependencies under /usr/src/app. Keep the
+# server and its SQL parser together, without shipping npm or a package manager.
 ARG BASE_IMAGE
-FROM ${BASE_IMAGE}
+ARG RUNTIME_IMAGE
+FROM ${BASE_IMAGE} AS meta
+ARG TINYPOOL_VERSION
+# oxfmt pins its worker pool to 2.1.0. Override only that patch release.
+# The other fixes fit upstream's declared dependency ranges.
+RUN npm update --omit=dev --ignore-scripts --no-audit --no-fund fast-uri proxy-addr piscina && \
+    npm install --prefix node_modules/oxfmt --omit=dev --ignore-scripts --no-audit --no-fund --save-exact "tinypool@${TINYPOOL_VERSION:?required}" && \
+    npm ls --prefix node_modules/oxfmt "tinypool@${TINYPOOL_VERSION:?required}"
 
-RUN apt-get update && \
-    apt-get -y upgrade && \
-    apt-get -y purge git git-man libcurl3-gnutls libc6-dev libc-dev-bin linux-libc-dev 2>/dev/null || true && \
-    apt-get -y autoremove && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
-
-# fast-uri is dependency-free, so both copies (top-level ^3, ajv's nested ^2)
-# are staged and copied in place rather than letting npm reconcile the tree.
-RUN mkdir -p /tmp/fu3 /tmp/fu2 && \
-    cd /tmp/fu3 && npm install --no-save --no-audit --no-fund fast-uri@3 && \
-    cd /tmp/fu2 && npm install --no-save --no-audit --no-fund fast-uri@2 && \
-    rm -rf /usr/src/app/node_modules/fast-uri /usr/src/app/node_modules/ajv/node_modules/fast-uri && \
-    cp -r /tmp/fu3/node_modules/fast-uri /usr/src/app/node_modules/fast-uri && \
-    cp -r /tmp/fu2/node_modules/fast-uri /usr/src/app/node_modules/ajv/node_modules/fast-uri && \
-    rm -rf /tmp/fu3 /tmp/fu2 \
-           /usr/local/lib/node_modules \
-           /usr/local/bin/npm /usr/local/bin/npx \
-           /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
-           /opt/yarn* /root/.npm
+FROM ${RUNTIME_IMAGE}
+WORKDIR /usr/src/app
+COPY --from=meta /usr/src/app/ ./
+ENV PG_META_PORT=8080
+EXPOSE 8080
+CMD ["node", "dist/server/server.js"]

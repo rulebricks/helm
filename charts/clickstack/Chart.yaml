@@ -3,7 +3,7 @@ name: clickstack
 description: Rulebricks ClickStack observability backend (HyperDX, OpenTelemetry collectors, FerretDB)
 type: application
 version: 0.1.0
-appVersion: "2.33.0"
+appVersion: "2.48.0-r1"
 keywords:
   - clickstack
   - hyperdx

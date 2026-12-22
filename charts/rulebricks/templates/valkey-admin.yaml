@@ -38,14 +38,18 @@ data:
         var KEY = "VALKEY_CONNECTIONS";
         var host = {{ $cacheHost | quote }};
         var port = {{ $cachePort | quote }};
-        // Mirrors the app's own connectionId derivation: sanitized "<host>-<port>".
-        var id = (host + "-" + port).replace(/[^a-zA-Z0-9_-]/g, "-");
+        // 1.4 keys connections by database. Let the UI migrate old entries
+        // so the seed never replaces an operator's alias or connection details.
+        var legacyId = (host + "-" + port).replace(/[^a-zA-Z0-9_-]/g, "-");
+        host = host.trim().toLowerCase().replace(/\.$/, "");
+        var id = (host + "-" + port).replace(/[^a-zA-Z0-9_-]/g, "-") + "-db0";
         var store;
         try { store = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { store = {}; }
-        if (!store[id]) {
+        if (!store[id] && !store[legacyId]) {
           var details = {
             host: host,
             port: port,
+            db: 0,
             username: "",
             password: {{ ternary "null" "\"\"" $cacheHasAuth }},
             tls: {{ $cacheTls }},
@@ -120,14 +124,18 @@ spec:
         - name: seed-ui
           image: {{ include "rulebricks-chart.image" (dict "root" $ "image" $image "name" "valkey-admin") | quote }}
           imagePullPolicy: {{ $image.pullPolicy | default "IfNotPresent" }}
+          # The hardened runtime has Node but no shell, cp, or sed.
           command:
-            - sh
-            - -c
+            - node
+            - -e
             - |
-              set -e
-              cp -r /app/apps/frontend/dist/. /ui/
-              cp /seed/preseed.js /ui/assets/preseed.js
-              sed -i 's|<script type="module"|<script src="./assets/preseed.js"></script><script type="module"|' /ui/index.html
+              const fs = require('node:fs');
+              fs.cpSync('/app/apps/frontend/dist', '/ui', { recursive: true });
+              fs.copyFileSync('/seed/preseed.js', '/ui/assets/preseed.js');
+              const html = fs.readFileSync('/ui/index.html', 'utf8');
+              const marker = '<script type="module"';
+              if (!html.includes(marker)) throw new Error('Valkey Admin module script missing');
+              fs.writeFileSync('/ui/index.html', html.replace(marker, '<script src="./assets/preseed.js"></script>' + marker));
           volumeMounts:
             - name: ui
               mountPath: /ui
@@ -144,6 +152,16 @@ spec:
           env:
             - name: DEPLOYMENT_MODE
               value: "Web"
+            {{- /* Valkey Admin 1.4 requires an explicit origin for DNS hosts.
+                   Leave internal port-forward access on the loopback default. */}}
+            {{- $originOverride := false }}
+            {{- range $admin.extraEnv }}
+              {{- if eq .name "VALKEY_ADMIN_ALLOWED_WS_ORIGINS" }}{{ $originOverride = true }}{{ end }}
+            {{- end }}
+            {{- if and (eq ($admin.exposure | default "internal") "ingress") $ingress.enabled (not $originOverride) }}
+            - name: VALKEY_ADMIN_ALLOWED_WS_ORIGINS
+              value: {{ printf "%s://%s" (ternary "https" "http" (eq (include "rulebricks-chart.tlsEnabled" .) "true")) ($ingress.hostname | default (printf "valkey.%s" .Values.global.domain)) | quote }}
+            {{- end }}
             - name: VALKEY_HOST
               {{- if .Values.redis.enabled }}
               value: {{ include "rulebricks-chart.redis.fullname" . | quote }}

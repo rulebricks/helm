@@ -40,14 +40,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install yq
+        uses: mikefarah/yq@v4
+
       - name: Verify reproducible Go dependency pins
         run: scripts/images/verify-go-build-pins.sh
 
       - name: Test registry retry policy
         run: scripts/images/test-common.sh
-
-      - name: Install yq
-        uses: mikefarah/yq@v4
 
       - name: Build matrix from manifest
         id: set

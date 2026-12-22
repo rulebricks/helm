@@ -15,7 +15,7 @@ global:
   # Standalone-install fallback; the parent stack chart overrides this via its
   # own global.images (and global.imageDigests pins the digest).
   images:
-    busybox: { registry: docker.io, repository: rulebricks/busybox, tag: "1.38.0-alpine" }
+    busybox: { registry: docker.io, repository: rulebricks/busybox, tag: "1.37.0-alpine3.24" }
 
 clickhouse:
   database: otel
@@ -42,7 +42,7 @@ hyperdx:
   image:
     registry: docker.io
     repository: rulebricks/hyperdx
-    tag: "2.33.0"
+    tag: "2.48.0-r1"
     pullPolicy: IfNotPresent
   ports:
     app: 8080
@@ -98,7 +98,7 @@ collector:
   image:
     registry: docker.io
     repository: rulebricks/clickstack-otel-collector
-    tag: "2.33.0-r7"
+    tag: "2.48.0-r1"
     pullPolicy: IfNotPresent
   # Keep the collector's hard limiter well below the container limit. Under
   # burst traffic its queues, Prometheus discovery state, and non-Go RSS add
@@ -211,12 +211,12 @@ ferretdb:
   image:
     registry: docker.io
     repository: rulebricks/ferretdb
-    tag: "2.7.0-r3"
+    tag: "2.7.0-r5"
     pullPolicy: IfNotPresent
   postgresImage:
     registry: docker.io
     repository: rulebricks/postgres-documentdb
-    tag: "17-0.107.0-ferretdb-2.7.0-r2"
+    tag: "17-0.107.0-ferretdb-2.7.0-r3"
     pullPolicy: IfNotPresent
   auth:
     username: hyperdx

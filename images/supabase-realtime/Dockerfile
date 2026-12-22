@@ -1,18 +1,12 @@
 # check=skip=InvalidDefaultArgInFrom
-# rulebricks/supabase-realtime — Supabase Realtime rebuilt from unmodified
-# upstream source (mix.lock frozen) on patched Erlang/OTP and Debian 13
-# (clears the OTP SSH/SSL CVEs and bookworm's no-fix curl/gnutls tail).
+# Keep the deployed Realtime schema. Later releases change replication
+# grants and the subscription key used by older clients on rollback.
+# Refresh the affected Hex packages on the existing Erlang/OTP build.
 # awscli/curl are not installed: run.sh only uses them in AWS-ECS-only paths
 # the chart never enables.
-# All pins live in images/manifest.yaml (base/ref plus the version-adjacent
-# args: ELIXIR/OTP/DEBIAN versions, PG_DELTA_COMMIT, BUN_VERSION — these
-# mirror upstream's pins at the release tag), injected as build args by
-# scripts/images/build.sh. Bumps: images/README.md.
+# Build and runtime images and dependency pins come from images/manifest.yaml.
 
-ARG ELIXIR_VERSION
-ARG OTP_VERSION
-ARG DEBIAN_VERSION
-ARG BUILDER_IMAGE="docker.io/hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}-slim"
+ARG BUILDER_IMAGE
 ARG BASE_IMAGE
 
 # pg-delta CLI, mirrors upstream's pgdelta-builder stage.
@@ -53,6 +47,8 @@ RUN set -eux; \
 FROM ${BUILDER_IMAGE} AS builder
 
 ARG UPSTREAM_REF
+ARG NODE_MAJOR
+ARG DB_CONNECTION_VERSION
 
 ENV MIX_ENV="prod"
 
@@ -63,8 +59,7 @@ RUN set -uex; \
     mkdir -p /etc/apt/keyrings; \
     curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
       | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg; \
-    NODE_MAJOR=24; \
-    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" \
+    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR:?required}.x nodistro main" \
       > /etc/apt/sources.list.d/nodesource.list; \
     apt-get -qy update; \
     apt-get -qy install nodejs; \
@@ -74,14 +69,34 @@ WORKDIR /app
 ADD https://github.com/supabase/realtime/archive/${UPSTREAM_REF}.tar.gz /tmp/src.tar.gz
 RUN tar -xzf /tmp/src.tar.gz --strip-components=1 && rm /tmp/src.tar.gz
 
-RUN mix local.hex --force && \
+# Backport self-hosted tenant TLS from upstream. The old seed hardcodes
+# plaintext even when DB_SSL=true. Keep the existing subscription schema.
+# Use the fixed db_connection release instead of the old master snapshot.
+RUN sed -i 's/"ssl_enforced" => false/"ssl_enforced" => System.get_env("DB_SSL") == "true"/' priv/repo/seeds.exs && \
+    grep -q 'ssl_enforced.*DB_SSL' priv/repo/seeds.exs && \
+    sed -i 's|{:db_connection, github: "elixir-ecto/db_connection", branch: "master",|{:db_connection, "'"${DB_CONNECTION_VERSION:?required}"'",|' mix.exs && \
+    grep -Fq ':db_connection, "'"${DB_CONNECTION_VERSION:?required}"'"' mix.exs
+
+# Keep BEAM compilation reliable under buildx emulation. Build step only.
+RUN export ERL_FLAGS="+S 2:2 +JMsingle true" && mix local.hex --force && \
     mix local.rebar --force && \
     mix deps.get --only $MIX_ENV && \
+    mix deps.update --only $MIX_ENV cowboy cowlib ecto ecto_sql jose mint nimble_zta ssl_verify_fun && \
     mix deps.compile && \
     cd assets && npm install && cd .. && \
     mix assets.deploy && \
     mix compile && \
     mix release
+
+# gen_rpc ships test keys in its release. Realtime takes any RPC TLS keys
+# from explicit runtime paths. Remove fixtures before the runtime COPY.
+RUN set -eu; \
+    cd /app/_build/prod/rel/realtime; \
+    set -- lib/gen_rpc-*/priv/ssl; \
+    test "$#" -eq 1; \
+    rm "$1/ca.key.pem" "$1/gen_rpc_master@127.0.0.1.key.pem" "$1/gen_rpc_slave@127.0.0.1.key.pem"; \
+    remaining="$(find . -name '*.key.pem' -print -quit)"; \
+    test -z "$remaining" || { echo 'Unexpected private key in Realtime release' >&2; exit 1; }
 
 # Runtime, mirrors upstream's runner stage (libncurses6: trixie ships no 5).
 FROM ${BASE_IMAGE}
@@ -96,6 +111,7 @@ ENV SLOT_NAME_SUFFIX="${SLOT_NAME_SUFFIX}" \
     ERL_AFLAGS="-proto_dist inet6_tcp"
 
 RUN apt-get update -y && \
+    apt-get upgrade -y --no-install-recommends && \
     apt-get install -y --no-install-recommends \
       libstdc++6 openssl libncurses6 locales iptables sudo tini jq xz-utils && \
     apt-get clean && rm -rf /var/lib/apt/lists/*

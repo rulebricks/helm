@@ -22,6 +22,9 @@
 *.tmproj
 .vscode/
 benchmarks/
+# Local configuration and operator notes are never part of a chart.
+dev.values.yaml
+prompts/
 # CI and image-build sources are not runtime chart content.
 scripts/
 .github/

@@ -1,22 +1,15 @@
 # check=skip=InvalidDefaultArgInFrom
-# rulebricks/valkey-admin — upstream valkey/valkey-admin plus an OS security
-# patch layer, in-range refresh of two runtime deps, and removal of the
-# never-invoked npm/yarn CLI tooling. App code is byte-identical to upstream.
-# The upstream pin lives in images/manifest.yaml (base), injected as a build
-# arg by scripts/images/build.sh. Bumps: images/README.md.
-
+# Keep the upstream web application on the same Node major. The chart
+# seeds the bundled UI using Node.
 ARG BASE_IMAGE
-FROM ${BASE_IMAGE}
+ARG RUNTIME_IMAGE
+FROM ${BASE_IMAGE} AS admin
+# Pick up security fixes within the upstream dependency ranges only.
+RUN npm update --omit=dev --ignore-scripts --no-audit --no-fund proxy-addr body-parser ws zod
 
-RUN apt-get update && \
-    apt-get -y upgrade && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
-
-# protobufjs/ws refresh stays inside upstream's own lockfile ranges.
-RUN cd /app && \
-    npm install --no-save --no-audit --no-fund protobufjs@7 ws@8 && \
-    rm -rf /usr/local/lib/node_modules \
-           /usr/local/bin/npm /usr/local/bin/npx \
-           /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
-           /opt/yarn* /root/.npm
+FROM ${RUNTIME_IMAGE}
+WORKDIR /app
+COPY --from=admin --chown=1000:1000 /app/ ./
+ENV NODE_ENV=production DEPLOYMENT_MODE=Web SERVER_BIND_HOST=0.0.0.0
+EXPOSE 8080
+CMD ["node", "apps/server/dist/index.js"]
